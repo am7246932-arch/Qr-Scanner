@@ -1,0 +1,74 @@
+
+name: Build QR Scanner Pro APK and AAB
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: |
+          unzip -o qr_scanner_pro_with_icon.zip -d extracted
+          ls -la extracted
+          test -f extracted/qr_scanner_pro_final/pubspec.yaml
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enter project and install packages
+        working-directory: extracted/qr_scanner_pro_final
+        run: flutter pub get
+
+      - name: Generate app icon
+        working-directory: extracted/qr_scanner_pro_final
+        run: dart run flutter_launcher_icons
+
+      - name: Analyze project
+        working-directory: extracted/qr_scanner_pro_final
+        run: flutter analyze
+
+      - name: Run tests
+        working-directory: extracted/qr_scanner_pro_final
+        run: flutter test
+
+      - name: Generate Gradle wrapper
+        working-directory: extracted/qr_scanner_pro_final
+        run: |
+          flutter create --platforms=android --project-name wrapper_template /tmp/wrapper_template
+          cp /tmp/wrapper_template/android/gradlew android/gradlew
+          cp /tmp/wrapper_template/android/gradlew.bat android/gradlew.bat
+          cp /tmp/wrapper_template/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/
+          chmod +x android/gradlew
+
+      - name: Build APK
+        working-directory: extracted/qr_scanner_pro_final
+        run: flutter build apk --release
+
+      - name: Build AAB
+        working-directory: extracted/qr_scanner_pro_final
+        run: flutter build appbundle --release
+
+      - name: Upload APK and AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: QR-Scanner-Pro-APK-AAB
+          path: |
+            extracted/qr_scanner_pro_final/build/app/outputs/flutter-apk/app-release.apk
+            extracted/qr_scanner_pro_final/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
